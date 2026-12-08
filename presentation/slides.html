@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<!--
+=============================================================================
+PROJET MACHINE LEARNING S3 — SMART TRAFFIC PREDICTION
+Responsable de groupe (remise des livrables) : MAJOCH Yassmine | GLSID
+Membres du groupe et filières :
+  - MAJOCH Yassmine  | GLSID
+  - KANBOUCH Ikram   | GLSID
+  - MONYBE Lina      | CCN
+  - CHATAR Imane     | CCN
+Encadrant : Professeur du Module Machine Learning S3
+=============================================================================
+-->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Traffic Prediction — Présentation du projet</title>
+<style>
+:root{
+  --paper:#fff; --canvas:#f5f6f4; --ink:#1a2b3c; --body:#3a4c5c; --mute:#788897;
+  --rule:#dce2e3; --blue:#1a567f; --blue-bg:#eaf1f7;
+  --ochre:#96691b; --ochre-bg:#faf4e7; --green:#246b52; --green-bg:#eaf4ee;
+  --serif:Georgia,"Times New Roman",serif;
+  --sans:"Segoe UI",Helvetica,Arial,sans-serif;
+  --math:"Cambria Math",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--sans);font-size:21px;line-height:1.55;background:var(--canvas);
+  color:var(--body);-webkit-font-smoothing:antialiased;overflow:hidden}
+
+/* Bandeau */
+.topbar{position:fixed;top:0;left:0;right:0;height:58px;z-index:20;background:var(--paper);
+  border-bottom:1px solid var(--rule);display:flex;align-items:center;
+  justify-content:space-between;padding:0 50px}
+.brand{display:flex;align-items:center;gap:12px}
+.mark{width:28px;height:28px;background:var(--ink);color:#fff;display:grid;place-items:center;
+  font-family:var(--serif);font-size:11px;letter-spacing:.4px}
+.brand-title{font-family:var(--serif);font-size:16px;color:var(--ink)}
+.brand-sub{font-size:9.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mute);margin-top:2px}
+.folio{font-size:11px;color:var(--mute);letter-spacing:1px}
+.folio b{font-family:var(--serif);font-size:14px;color:var(--ink)}
+#progress{position:fixed;top:57px;left:0;height:2px;width:0;background:var(--blue);z-index:21;transition:width .3s}
+
+/* Structure des diapositives */
+.stage{position:relative;z-index:5;height:100%;padding:58px 0 44px}
+.slide{display:none;height:100%;overflow:auto;padding:26px 5vw;scrollbar-width:thin}
+.slide.active{display:flex;align-items:safe center}
+.sheet{width:100%;max-width:1360px;margin:0 auto;display:grid;
+  grid-template-columns:150px minmax(0,1fr);gap:88px}
+.rail{border-right:1px solid var(--rule);padding-right:22px;align-self:stretch}
+.rail .num{font-family:var(--serif);font-size:72px;line-height:1;color:#b6c4cd;letter-spacing:-2px}
+.rail .tag{font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--blue);
+  font-weight:600;margin-top:16px;line-height:1.5}
+.rail .line{width:28px;height:2px;background:var(--blue);margin-top:16px}
+.content{min-width:0}
+
+/* Typographie */
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(54px,6vw,80px);
+  line-height:1.05;letter-spacing:-1.8px;color:var(--ink)}
+h2{font-family:var(--serif);font-weight:400;font-size:clamp(35px,4vw,50px);
+  line-height:1.14;letter-spacing:-.8px;color:var(--ink);margin-bottom:12px}
+h3{font-family:var(--serif);font-size:24px;font-weight:700;color:var(--ink);line-height:1.3}
+p{max-width:980px;line-height:1.6}
+.lead{font-size:24px;color:var(--mute);margin-top:28px;line-height:1.6;max-width:980px}
+.small{font-size:17px;color:var(--mute)}
+.accent{color:var(--blue);font-weight:700}
+strong{color:var(--ink);font-weight:600}
+.rule{height:1px;background:var(--rule);margin:42px 0}
+.rule.short{width:60px;height:2px;background:var(--blue)}
+
+/* Grilles */
+.cols{display:grid;gap:88px}
+.c2{grid-template-columns:1fr 1fr}
+.c3{grid-template-columns:repeat(3,1fr)}
+.c4{grid-template-columns:repeat(4,1fr)}
+
+/* Chiffres */
+.stat{border-top:2px solid var(--blue);padding-top:10px}
+.stat.green{border-color:var(--green)}
+.stat.ochre{border-color:var(--ochre)}
+.stat .v{font-family:var(--serif);font-size:60px;line-height:1;color:var(--ink);
+  letter-spacing:-1.2px;font-variant-numeric:tabular-nums}
+.stat .k{font-size:12.5px;text-transform:uppercase;letter-spacing:1.1px;color:var(--mute);margin-top:16px}
+
+/* Listes */
+.list{list-style:none}
+.list li{position:relative;padding:21px 0 21px 26px;border-bottom:1px solid var(--rule);font-size:19px}
+.list li:last-child{border-bottom:none}
+.list li::before{content:"";position:absolute;left:0;top:17px;width:6px;height:6px;
+  border-radius:50%;background:var(--blue)}
+
+/* Équipe */
+.roster{display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--ink);
+  border-bottom:1px solid var(--rule);margin-top:54px}
+.person{padding:30px 26px 30px 0}
+.person + .person{border-left:1px solid var(--rule);padding-left:26px}
+.person .r{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--blue);font-weight:600}
+.person .n{font-family:var(--serif);font-size:22px;color:var(--ink);margin-top:7px}
+.person .f{font-size:14.5px;color:var(--mute)}
+
+/* Tableaux */
+table{width:100%;border-collapse:collapse;font-size:18.5px}
+th{text-align:left;font-size:12.5px;text-transform:uppercase;letter-spacing:1.1px;color:var(--mute);
+  font-weight:600;padding:11px 7px;border-bottom:1px solid var(--ink)}
+td{padding:12px 7px;border-bottom:1px solid var(--rule);color:var(--body)}
+th:not(:first-child),td:not(:first-child){text-align:center}
+tbody tr:last-child td{border-bottom:none}
+td.key{color:var(--blue);font-weight:700}
+
+/* Formules */
+.formula{font-family:var(--math);font-size:30px;color:var(--ink);border-left:2px solid var(--blue);
+  padding:5px 0 5px 14px;margin:8px 0}
+
+/* Étapes */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:58px;margin-top:38px}
+.step{border-top:2px solid var(--rule);padding-top:11px}
+.step.hi{border-color:var(--blue)}
+.step .no{font-family:var(--serif);font-size:15px;color:var(--blue)}
+.step .h{font-family:var(--serif);font-size:22px;font-weight:700;color:var(--ink);margin:9px 0 7px}
+.step p{font-size:17.5px}
+
+/* Graphique */
+.chart-box{border:1px solid var(--rule);border-top:3px solid var(--blue);background:#fff;padding:26px 28px 32px}
+.chart{display:flex;align-items:flex-end;gap:3px;height:190px;border-bottom:1px solid var(--ink)}
+.chart .col{flex:1;display:flex;align-items:flex-end;height:100%;position:relative}
+.chart .bar{width:100%;background:#a8bccd}
+.chart .col.peak .bar{background:var(--ochre)}
+.chart .col span{position:absolute;bottom:-19px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--mute)}
+.legend{display:flex;gap:18px;font-size:12px;color:var(--mute);margin-top:24px}
+.legend i{display:inline-block;width:9px;height:9px;margin-right:6px}
+.finding{padding:17px 0;border-bottom:1px solid var(--rule)}
+.finding:last-child{border-bottom:none}
+.finding h3{font-size:21px;margin-bottom:5px}
+.finding p{font-size:18px}
+
+svg .axis{stroke:var(--rule);stroke-width:1}
+svg .curve{stroke:var(--blue);stroke-width:2.5;fill:none}
+
+.mock{border:1px solid var(--rule);background:#fff;padding:16px}
+.mock .ln{height:6px;background:#e7ecf1;margin-bottom:8px}
+.mock .ln.a{width:70%;background:#c9dae8}
+.mock .ln.b{width:45%}
+.mock .ln.c{width:85%}
+.mock .out{margin-top:14px;border-top:1px solid var(--green);padding-top:11px;
+  font-family:var(--serif);font-size:18px;color:var(--green)}
+video{width:100%;max-height:215px;display:block;background:#101b28;border:1px solid var(--rule)}
+
+/* Navigation */
+.nav{position:fixed;bottom:12px;left:0;right:0;z-index:20;display:flex;justify-content:center;gap:5px}
+.btn{height:28px;min-width:30px;padding:0 8px;border:1px solid var(--rule);background:#fff;
+  color:var(--body);cursor:pointer;font-size:12px;border-radius:2px}
+.btn:hover{border-color:var(--blue);color:var(--blue)}
+.hint{position:fixed;right:32px;bottom:18px;font-size:9.5px;color:#95a3b1;z-index:20}
+
+/* Diapositives plus denses */
+.dense h2{font-size:clamp(33px,3.5vw,45px)}
+.dense .rule{margin:30px 0}
+.dense .stat .v{font-size:52px}
+.dense .stat .k{font-size:12px;margin-top:9px}
+.dense table td{padding:9px 7px}
+.dense table th{padding:9px 7px}
+.dense .list li{padding:16px 0 16px 26px;font-size:17px}
+.dense .steps{margin-top:30px;gap:36px}
+.dense .step p{font-size:16px}
+.dense .step .h{font-size:20px}
+.dense svg{height:120px}
+
+@media(max-width:1000px){
+  .sheet{grid-template-columns:1fr;gap:14px}
+  .rail{border-right:none;border-bottom:1px solid var(--rule);padding:0 0 12px;display:flex;
+    align-items:center;gap:14px}
+  .rail .num{font-size:34px}
+  .rail .tag{margin-top:0}
+  .rail .line{display:none}
+  .c2,.c3,.c4,.steps{grid-template-columns:1fr 1fr}
+  .roster{grid-template-columns:1fr 1fr}
+  .person:nth-child(3){border-left:none;padding-left:0;border-top:1px solid var(--rule)}
+  .person:nth-child(4){border-top:1px solid var(--rule)}
+  .slide{padding:18px 5vw}
+  .topbar{padding:0 18px}
+}
+@media print{
+  body{overflow:visible;background:#fff}
+  .topbar,.nav,.hint,#progress{display:none}
+  .stage{padding:0}
+  .slide{display:block!important;height:auto;overflow:visible;page-break-after:always}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="mark">ST</div>
+    <div>
+      <div class="brand-title">Smart Traffic Prediction</div>
+      <div class="brand-sub">Machine Learning · Semestre 3</div>
+    </div>
+  </div>
+  <div class="folio"><b id="cur">1</b> / <span id="total">10</span></div>
+</header>
+<div id="progress"></div>
+
+<main class="stage">
+
+<!-- 01 -->
+<section class="slide">
+  <div class="sheet">
+    <div class="rail"><div class="num">01</div><div class="tag">Projet Machine Learning</div><div class="line"></div></div>
+    <div class="content">
+      <h1>Smart Traffic Prediction</h1>
+      <p class="lead">Prédire le volume de circulation sur une autoroute réelle à partir de l'heure, du jour et de la météo, avec un modèle de régression linéaire entièrement développé « from scratch ».</p>
+      <div class="rule short" style="margin:22px 0 24px"></div>
+      <div class="c3 cols">
+        <div class="stat"><div class="v">48 204</div><div class="k">observations réelles · UCI</div></div>
+        <div class="stat green"><div class="v">93,49 %</div><div class="k">R² sur les données de test</div></div>
+        <div class="stat ochre"><div class="v">90</div><div class="k">variables explicatives</div></div>
+      </div>
+      <div class="roster">
+        <div class="person"><div class="r">Responsable</div><div class="n">MAJOCH Yassmine</div><div class="f">GLSID</div></div>
+        <div class="person"><div class="r">Membre</div><div class="n">KANBOUCH Ikram</div><div class="f">GLSID</div></div>
+        <div class="person"><div class="r">Membre</div><div class="n">MONYBE Lina</div><div class="f">CCN</div></div>
+        <div class="person"><div class="r">Membre</div><div class="n">CHATAR Imane</div><div class="f">CCN</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 -->
+<section class="slide dense">
+  <div class="sheet">
+    <div class="rail"><div class="num">02</div><div class="tag">Le problème</div><div class="line"></div></div>
+    <div class="content">
+      <h2>Prédire la circulation pour mieux la gérer</h2>
+      <p class="lead">À partir du calendrier et des conditions météorologiques, estimer le nombre de véhicules circulant sur un axe autoroutier.</p>
+      <div class="cols c3" style="margin-top:24px">
+        <div><div class="stat"><div class="v">01</div><div class="k">Anticiper la congestion</div></div><p class="small" style="margin-top:12px">Aider les autorités à adapter la gestion des axes routiers.</p></div>
+        <div><div class="stat green"><div class="v">02</div><div class="k">Informer les usagers</div></div><p class="small" style="margin-top:12px">Permettre aux voyageurs de choisir un itinéraire plus fluide.</p></div>
+        <div><div class="stat ochre"><div class="v">03</div><div class="k">Limiter les émissions</div></div><p class="small" style="margin-top:12px">Réduire les bouchons et donc la pollution urbaine.</p></div>
+      </div>
+      <div class="rule"></div>
+      <p><strong>Notre tâche :</strong> construire un modèle de régression capable d'estimer un volume horaire continu, puis mesurer sa fiabilité sur des données jamais vues.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 03 -->
+<section class="slide">
+  <div class="sheet">
+    <div class="rail"><div class="num">03</div><div class="tag">Les données</div><div class="line"></div></div>
+    <div class="content">
+      <h2>Une source scientifique réelle</h2>
+      <div class="cols c2" style="margin-top:20px">
+        <div>
+          <h3>Metro Interstate Traffic Volume</h3>
+          <p class="small">UCI Machine Learning Repository · Hogue, 2018<br>doi.org/10.24432/C5X20J</p>
+          <ul class="list">
+            <li>Interstate 94, Minneapolis (Minnesota)</li>
+            <li>48 204 relevés horaires, de 2012 à 2018</li>
+            <li>Aucune valeur manquante dans le fichier nettoyé</li>
+            <li>Cible : 0 à 7 280 véhicules par heure</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Variables mises à disposition</h3>
+          <table><thead><tr><th>Variable</th><th>Usage</th></tr></thead><tbody>
+            <tr><td>Hour, DayOfWeek, Month</td><td>calendrier</td></tr>
+            <tr><td>Weather — 11 catégories</td><td>météo</td></tr>
+            <tr><td>Temp_C, Rain_mm, Snow_mm</td><td>climat</td></tr>
+            <tr><td>Clouds_pct, IsHoliday</td><td>contexte</td></tr>
+            <tr><td class="key">TrafficVolume</td><td>cible</td></tr>
+          </tbody></table>
+          <p class="small" style="margin-top:14px">Nettoyage : conversion Kelvin → Celsius, correction des températures aberrantes et écrêtage des précipitations extrêmes.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 -->
+<section class="slide">
+  <div class="sheet">
+    <div class="rail"><div class="num">04</div><div class="tag">Exploration</div><div class="line"></div></div>
+    <div class="content">
+      <h2>Les signaux présents dans les données</h2>
+      <div class="cols c2" style="margin-top:20px">
+        <div class="chart-box">
+          <h3 style="margin-bottom:16px">Volume moyen par heure</h3>
+          <div class="chart">
+            <div class="col"><div class="bar" style="height:15%"></div><span>0</span></div>
+            <div class="col"><div class="bar" style="height:9%"></div><span>1</span></div>
+            <div class="col"><div class="bar" style="height:7%"></div><span>2</span></div>
+            <div class="col"><div class="bar" style="height:7%"></div><span>3</span></div>
+            <div class="col"><div class="bar" style="height:12%"></div><span>4</span></div>
+            <div class="col"><div class="bar" style="height:37%"></div><span>5</span></div>
+            <div class="col peak"><div class="bar" style="height:73%"></div><span>6</span></div>
+            <div class="col peak"><div class="bar" style="height:84%"></div><span>7</span></div>
+            <div class="col peak"><div class="bar" style="height:81%"></div><span>8</span></div>
+            <div class="col peak"><div class="bar" style="height:77%"></div><span>9</span></div>
+            <div class="col"><div class="bar" style="height:74%"></div><span>10</span></div>
+            <div class="col"><div class="bar" style="height:79%"></div><span>11</span></div>
+            <div class="col"><div class="bar" style="height:83%"></div><span>12</span></div>
+            <div class="col"><div class="bar" style="height:83%"></div><span>13</span></div>
+            <div class="col"><div class="bar" style="height:87%"></div><span>14</span></div>
+            <div class="col"><div class="bar" style="height:93%"></div><span>15</span></div>
+            <div class="col peak"><div class="bar" style="height:100%"></div><span>16</span></div>
+            <div class="col peak"><div class="bar" style="height:94%"></div><span>17</span></div>
+            <div class="col peak"><div class="bar" style="height:75%"></div><span>18</span></div>
+            <div class="col peak"><div class="bar" style="height:58%"></div><span>19</span></div>
+            <div class="col"><div class="bar" style="height:50%"></div><span>20</span></div>
+            <div class="col"><div class="bar" style="height:47%"></div><span>21</span></div>
+            <div class="col"><div class="bar" style="height:39%"></div><span>22</span></div>
+            <div class="col"><div class="bar" style="height:26%"></div><span>23</span></div>
+          </div>
+          <div class="legend"><span><i style="background:var(--ochre)"></i>pics</span><span><i style="background:#a8bccd"></i>autres heures</span></div>
+        </div>
+        <div style="align-self:start">
+          <div class="finding"><h3>Deux pics journaliers</h3><p>Maximum de <strong>5 664 véhicules/heure à 16h</strong>, après un pic matinal.</p></div>
+          <div class="finding"><h3>Effet du jour</h3><p>2 369 véhicules/heure le dimanche contre 3 656 le vendredi.</p></div>
+          <div class="finding"><h3>Effet météo</h3><p>Neige, pluie et brouillard réduisent le volume sur l'axe.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 -->
+<section class="slide dense">
+  <div class="sheet">
+    <div class="rail"><div class="num">05</div><div class="tag">Variables</div><div class="line"></div></div>
+    <div class="content">
+      <h2>Transformer l'heure en informations exploitables</h2>
+      <div class="steps">
+        <div class="step"><div class="no">01</div><div class="h">Base</div><p>Heure, jour, mois, météo, température, pluie, neige, nuages, férié.</p></div>
+        <div class="step"><div class="no">02</div><div class="h">Dérivées</div><p>Pointes, week-end, lundi, vendredi, conditions extrêmes.</p></div>
+        <div class="step hi"><div class="no">03</div><div class="h">Interactions</div><p><strong>HourWeekend_XX</strong> : profils horaires distincts le week-end.</p></div>
+        <div class="step"><div class="no">04</div><div class="h">Encodage</div><p>One-hot des catégories puis standardisation manuelle.</p></div>
+      </div>
+      <div class="rule"></div>
+      <div class="c3 cols">
+        <div class="stat"><div class="v">90</div><div class="k">variables au total</div></div>
+        <div class="stat"><div class="v">24</div><div class="k">interactions heure × week-end</div></div>
+        <div class="stat green"><div class="v">+10 pts</div><div class="k">gain de R²</div></div>
+      </div>
+      <p class="small" style="margin-top:16px">Une heure linéaire ne peut représenter deux pics. Les interactions permettent d'apprendre deux courbes différentes selon le type de jour.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 06 -->
+<section class="slide">
+  <div class="sheet">
+    <div class="rail"><div class="num">06</div><div class="tag">Modèle</div><div class="line"></div></div>
+    <div class="content">
+      <h2>Une régression linéaire dérivée à la main</h2>
+      <div class="cols c2" style="margin-top:22px">
+        <div>
+          <h3 style="margin-bottom:6px">Prédiction et coût</h3>
+          <div class="formula">ŷ = X · W + b</div>
+          <div class="formula">J(W, b) = 1/(2m) Σ (ŷᵢ − yᵢ)²</div>
+          <p class="small">Le facteur 1/2 simplifie la dérivée.</p>
+        </div>
+        <div>
+          <h3 style="margin-bottom:6px">Gradients et mise à jour</h3>
+          <div class="formula">∇<sub>W</sub> J = (1/m) Xᵀ (ŷ − y)</div>
+          <div class="formula">∇<sub>b</sub> J = (1/m) Σ (ŷᵢ − yᵢ)</div>
+          <div class="formula">W ← W − α ∇<sub>W</sub> J</div>
+        </div>
+      </div>
+      <div class="rule"></div>
+      <div class="c3 cols small">
+        <div><strong>Régularisation.</strong> Pénalité Ridge L2 testée pour plusieurs λ.</div>
+        <div><strong>Référence.</strong> Solution des équations normales (XᵀX)⁻¹Xᵀy.</div>
+        <div><strong>Conformité.</strong> Aucun modèle prêt à l'emploi de Scikit-Learn dans le cœur de l'algorithme.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 -->
+<section class="slide dense">
+  <div class="sheet">
+    <div class="rail"><div class="num">07</div><div class="tag">Entraînement</div><div class="line"></div></div>
+    <div class="content">
+      <h2>Apprendre les paramètres</h2>
+      <div class="cols c2" style="margin-top:18px">
+        <div>
+          <h3 style="margin-bottom:7px">Configuration</h3>
+          <table><tbody>
+            <tr><td>Taux d'apprentissage α</td><td class="key">0,05</td></tr>
+            <tr><td>Itérations</td><td class="key">1 500</td></tr>
+            <tr><td>Jeu d'apprentissage</td><td class="key">38 564 obs.</td></tr>
+            <tr><td>Jeu de test</td><td class="key">9 640 obs.</td></tr>
+            <tr><td>Coût initial → final</td><td class="key">7 274 598 → 132 880</td></tr>
+          </tbody></table>
+        </div>
+        <div>
+          <h3 style="margin-bottom:6px">Évolution du coût</h3>
+          <svg viewBox="0 0 420 145" width="100%" height="145" aria-label="Convergence du coût">
+            <line class="axis" x1="0" y1="140" x2="420" y2="140"></line>
+            <line class="axis" x1="0" y1="10" x2="0" y2="140"></line>
+            <path class="curve" d="M2,12 C28,84 60,120 110,134 C180,143 280,142 418,141"></path>
+            <text x="8" y="24" fill="#718394" font-size="10">J initial</text>
+            <text x="265" y="134" fill="#1d6b48" font-size="10">J final ≈ 132 880</text>
+            <text x="350" y="138" fill="#718394" font-size="10">itérations</text>
+          </svg>
+          <p class="small">La fonction de coût diminue puis se stabilise.</p>
+        </div>
+      </div>
+      <div class="rule"></div>
+      <p><strong>Validation croisée à cinq plis :</strong> R² moyen <span class="accent">93,29 % ± 0,39 %</span>. La régularisation Ridge n'apporte pas de gain : le modèle n'est pas en surapprentissage.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 08 -->
+<section class="slide dense">
+  <div class="sheet">
+    <div class="rail"><div class="num">08</div><div class="tag">Résultats</div><div class="line"></div></div>
+    <div class="content">
+      <h2>Performance sur 9 640 observations de test</h2>
+      <div class="c4 cols" style="margin-top:20px">
+        <div class="stat green"><div class="v">93,49 %</div><div class="k">R²</div></div>
+        <div class="stat"><div class="v">507,19</div><div class="k">RMSE · véh/h</div></div>
+        <div class="stat"><div class="v">322,09</div><div class="k">MAE · véh/h</div></div>
+        <div class="stat ochre"><div class="v">93,29 %</div><div class="k">R² en 5-fold</div></div>
+      </div>
+      <div class="rule"></div>
+      <div class="cols c2">
+        <div>
+          <h3 style="margin-bottom:6px">Comparaison avec Scikit-Learn</h3>
+          <table><thead><tr><th>Métrique</th><th>Notre modèle</th><th>Scikit-Learn</th></tr></thead><tbody>
+            <tr><td>MSE</td><td>257 239,1</td><td>257 239,1</td></tr>
+            <tr><td>RMSE</td><td>507,19</td><td>507,19</td></tr>
+            <tr><td>MAE</td><td>322,09</td><td>322,09</td></tr>
+            <tr><td><b>R²</b></td><td class="key">93,49 %</td><td>93,49 %</td></tr>
+          </tbody></table>
+          <p class="small" style="margin-top:9px">Valeurs strictement identiques : implémentation validée.</p>
+        </div>
+        <div>
+          <h3 style="margin-bottom:9px">Apport des interactions</h3>
+          <div class="cols c2" style="gap:18px">
+            <div class="stat ochre"><div class="v">83,65 %</div><div class="k">sans interactions</div></div>
+            <div class="stat green"><div class="v">93,49 %</div><div class="k">avec interactions</div></div>
+          </div>
+          <p class="small" style="margin-top:16px">L'erreur moyenne passe de 584 à 322 véhicules/heure.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 09 -->
+<section class="slide">
+  <div class="sheet">
+    <div class="rail"><div class="num">09</div><div class="tag">Livrables</div><div class="line"></div></div>
+    <div class="content">
+      <h2>L'application et l'illustration mathématique</h2>
+      <div class="cols c2" style="margin-top:20px">
+        <div>
+          <h3 style="margin-bottom:9px">Simulateur Streamlit</h3>
+          <div class="mock">
+            <div class="ln a"></div><div class="ln c"></div><div class="ln b"></div>
+            <div class="out">Volume estimé : 4 974 véhicules/heure — circulation dense</div>
+          </div>
+          <ul class="list">
+            <li>Saisie de l'heure, du jour, de la météo et du climat</li>
+            <li>Volume prédit et contribution de chaque variable</li>
+            <li>EDA, convergence, ROC et validation croisée</li>
+          </ul>
+        </div>
+        <div>
+          <h3 style="margin-bottom:9px">Animation Manim</h3>
+          <video controls preload="metadata" src="../manim/VideoMathematiqueComplete.mp4"></video>
+          <p class="small" style="margin-top:10px">Données réelles, interactions, coût MSE et dérivation des gradients.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <div class="sheet">
+    <div class="rail"><div class="num">10</div><div class="tag">Conclusion</div><div class="line"></div></div>
+    <div class="content">
+      <h1>Merci pour votre attention</h1>
+      <p class="lead">Un modèle linéaire simple, transparent et validé, au service d'une meilleure compréhension du trafic urbain.</p>
+      <div class="rule short" style="margin:22px 0 24px"></div>
+      <div class="c3 cols">
+        <div class="stat green"><div class="v">93,49 %</div><div class="k">R² obtenu</div></div>
+        <div class="stat"><div class="v">0</div><div class="k">librairie d'apprentissage dans le cœur du modèle</div></div>
+        <div class="stat ochre"><div class="v">4</div><div class="k">membres ayant contribué équitablement</div></div>
+      </div>
+      <p class="small" style="margin-top:24px">Nous sommes à votre disposition pour vos questions.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<div class="nav">
+  <button class="btn" id="prev" title="Diapositive précédente">‹</button>
+  <button class="btn" id="fullBtn" title="Plein écran (F)">⛶</button>
+  <button class="btn" id="next" title="Diapositive suivante">›</button>
+</div>
+<div class="hint">← → navigation · F plein écran</div>
+
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var current = 0, progress = document.getElementById('progress'), curEl = document.getElementById('cur');
+  document.getElementById('total').textContent = slides.length;
+  function show(i){
+    current = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach(function(s,k){ s.classList.toggle('active', k === current); });
+    curEl.textContent = current + 1;
+    progress.style.width = ((current + 1) / slides.length * 100) + '%';
+    slides[current].scrollTop = 0;
+  }
+  document.getElementById('prev').onclick = function(){ show(current - 1); };
+  document.getElementById('next').onclick = function(){ show(current + 1); };
+  document.getElementById('fullBtn').onclick = function(){
+    if(!document.fullscreenElement){ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }
+    else { document.exitFullscreen && document.exitFullscreen(); }
+  };
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'ArrowRight' || e.key === ' '){ e.preventDefault(); show(current + 1); }
+    else if(e.key === 'ArrowLeft'){ show(current - 1); }
+    else if(e.key.toLowerCase() === 'f'){ document.getElementById('fullBtn').click(); }
+    else if(e.key === 'Home'){ show(0); }
+    else if(e.key === 'End'){ show(slides.length - 1); }
+  });
+  show(0);
+})();
+</script>
+</body>
+</html>
