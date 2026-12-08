@@ -157,11 +157,28 @@ cells.append(nbf.v4.new_markdown_cell("""## 3. Prétraitement & ingénierie des 
 Nous implémentons nous-mêmes :
 * `OneHotEncoderFromScratch` pour **Heure**, **Jour**, **Météo** et **Mois** (première modalité = référence),
 * `StandardScalerFromScratch` pour centrer-réduire toutes les variables,
-* `train_test_split_scratch` pour un découpage 80/20 reproductible.
+* `split_indices` pour un découpage 80/20 reproductible **des indices**.
 
 Variables dérivées : `MorningRush` (7h-9h), `EveningRush` (16h-19h), `IsWeekend`, `IsMonday`, `IsFriday`, `IsSunday`, `IsRaining`, `IsSnowing`, `TempHot`, `TempCold`.
 
-**Amélioration majeure :** 24 variables d'interaction `HourWeekend_XX` (heure × week-end) permettent au modèle d'apprendre des profils horaires complètement différents les jours ouvrés et le week-end. Le R² passe de 83,65 % à **93,5 %**.""" ))
+### ⚠️ Protocole anti-fuite (data leakage)
+
+Le découpage est effectué **avant** tout ajustement :
+
+1. on découpe les **indices** en `train_idx` / `test_idx` ;
+2. on ajuste l'encodeur one-hot sur `train_idx` **uniquement** (liste des modalités) ;
+3. on ajuste le scaler (moyennes / écarts-types) sur les lignes `train_idx` **uniquement** ;
+4. on applique ces deux objets au test et aux futures prédictions, sans jamais les re-entraîner.
+
+Le jeu de test n'intervient donc à aucun moment dans l'estimation du prétraitement.
+
+### 🧊 Variables exclues et pourquoi
+
+* **`Month` n'est pas repris en numérique** : il est déjà encodé en one-hot. Le conserver aurait ajouté une colonne exactement collinéaire avec les 11 dummies de mois.
+* **`Snow_mm` est exclu du modèle** : elle vaut `0` pour **99,87 %** des lignes (63 observations non nulles sur 48 204) et son écart-type n'est que de `0,0082`. Après standardisation, `1,2 mm/h` correspond à un **z-score de 147 écarts-types** et `5 mm/h` (borne du curseur) à **612** : la contribution linéaire explose (+10 800 véhicules/heure avant correction). Le poids associé était en plus estimé sur 63 lignes seulement, d'où un signe non fiable (+17,7). On conserve **`IsSnowing`** (indicateur binaire de chute de neige) et **`Weather_Snow`** (libellé météo, 2 876 observations), qui portent la même information de façon stable.
+* **`Rain_mm` est conservé** : contrairement à la neige, 3 467 observations sont non nulles (7,2 %), ce qui rend le coefficient estimable ; son effet est par ailleurs **monotone décroissant** et physiquement cohérent (vérifié plus bas).
+
+**Total : 88 variables explicatives** (14 numériques + 24 interactions + 50 dummies)."""))
 
 cells.append(nbf.v4.new_code_cell("""class StandardScalerFromScratch:
     def __init__(self):
@@ -207,7 +224,7 @@ class OneHotEncoderFromScratch:
         return [f'{col}_{c}' for col in self.columns for c in self.categories_[col]]
 
 
-NUMERIC = ['IsHoliday', 'Temp_C', 'Rain_mm', 'Snow_mm', 'Clouds_pct',
+NUMERIC = ['IsHoliday', 'Temp_C', 'Rain_mm', 'Clouds_pct',
            'MorningRush', 'EveningRush', 'IsWeekend', 'IsMonday', 'IsFriday',
            'IsSunday', 'IsRaining', 'IsSnowing', 'TempHot', 'TempCold']
 INTERACTIONS = [f'HourWeekend_{h}' for h in range(24)]
@@ -231,29 +248,45 @@ def engineer_features(frame):
     out['TempCold'] = np.maximum(0.0, 0.0 - out['Temp_C'])
     return out
 
-def build_matrix(frame, scaler=None, encoder=None):
+def build_matrix(frame, scaler, encoder):
+    \"\"\"Construit X avec un préprocesseur DÉJÀ ajusté : aucun fit ici (anti-fuite).\"\"\"
     eng = engineer_features(frame)
-    if encoder is None:
-        encoder = OneHotEncoderFromScratch().fit(eng)
     numeric_cols = NUMERIC + INTERACTIONS
     raw = np.column_stack([eng[numeric_cols].to_numpy(float), encoder.transform(eng)])
-    names = numeric_cols + encoder.feature_names()
-    if scaler is None:
-        scaler = StandardScalerFromScratch().fit(raw)
     X = scaler.transform(raw)
     y = eng['TrafficVolume'].to_numpy(float) if 'TrafficVolume' in eng else None
-    return X, y, names, scaler, encoder
+    return X, y, numeric_cols + encoder.feature_names()
 
-def train_test_split_scratch(X, y, test_size=0.2, random_state=42):
+def split_indices(n, test_size=0.2, random_state=42):
+    \"\"\"Découpage pseudo-aléatoire reproductible des INDICES (train / test).\"\"\"
     np.random.seed(random_state)
-    idx = np.random.permutation(len(X))
-    n_test = int(len(X) * test_size)
-    return X[idx[n_test:]], X[idx[:n_test]], y[idx[n_test:]], y[idx[:n_test]]
+    idx = np.random.permutation(n)
+    n_test = int(n * test_size)
+    return idx[n_test:], idx[:n_test]      # (train_idx, test_idx)
 
-X, y, feature_names, scaler, encoder = build_matrix(df)
-X_train, X_test, y_train, y_test = train_test_split_scratch(X, y, test_size=0.2, random_state=42)
+# --- Étape 1 : découpage des indices AVANT tout ajustement -------------------
+train_idx, test_idx = split_indices(len(df), test_size=0.2, random_state=42)
+eng_full = engineer_features(df)
+
+# --- Étape 2 : encodeur ajusté sur le train UNIQUEMENT ----------------------
+encoder = OneHotEncoderFromScratch().fit(eng_full.iloc[train_idx])
+
+# --- Étape 3 : scaler ajusté sur le train UNIQUEMENT ------------------------
+raw = np.column_stack([eng_full[NUMERIC + INTERACTIONS].to_numpy(float),
+                       encoder.transform(eng_full)])
+scaler = StandardScalerFromScratch().fit(raw[train_idx])
+
+# --- Étape 4 : transformation du test et du reste avec ces objets ----------
+X, y, feature_names = build_matrix(df, scaler, encoder)
+X_train, X_test = X[train_idx], X[test_idx]
+y_train, y_test = y[train_idx], y[test_idx]
+
 print(f"Train : {X_train.shape[0]:,} observations | Test : {X_test.shape[0]:,} observations")
-print(f"Variables après encodage : {len(feature_names)}")"""))
+print(f"Variables après encodage : {len(feature_names)} "
+      f"({len(NUMERIC)} numériques + {len(INTERACTIONS)} interactions + "
+      f"{len(feature_names) - len(NUMERIC) - len(INTERACTIONS)} dummies)")
+print(f"Encodeur et scaler ajustés sur {len(train_idx):,} lignes d'entraînement "
+      f"(le jeu de test n'a servi à aucun ajustement).")"""))
 
 cells.append(nbf.v4.new_markdown_cell("""## 4. Classe `LinearRegressionFromScratch`"""))
 
@@ -348,6 +381,26 @@ print(f"MAE       : {metrics['mae']:,.2f} véhicules/heure")
 print(f"R²        : {metrics['r2']*100:.2f} % de variance expliquée")
 print(f"R² ajusté : {metrics['adjusted_r2']*100:.2f} %")"""))
 
+cells.append(nbf.v4.new_markdown_cell("""### 6.1 Ablation réelle des interactions heure × week-end
+
+Nous retirons les 24 variables `HourWeekend_XX`, **nous ré-entraînons le modèle** et nous évaluons sur **exactement le même jeu de test** : les chiffres ci-dessous sont calculés, jamais écrits à la main."""))
+
+cells.append(nbf.v4.new_code_cell("""mask_no_inter = [i for i, name in enumerate(feature_names)
+                 if not name.startswith('HourWeekend_')]
+
+model_abl = LinearRegressionFromScratch(learning_rate=0.05, n_iterations=1500).fit(
+    X_train[:, mask_no_inter], y_train)
+y_pred_abl = model_abl.predict(X_test[:, mask_no_inter])
+abl = regression_metrics_scratch(y_test, y_pred_abl, n_features=len(mask_no_inter))
+
+print(f"Sans interactions (n={len(mask_no_inter)}) : "
+      f"R² = {abl['r2']*100:.2f} % | RMSE = {abl['rmse']:.2f} | MAE = {abl['mae']:.2f}")
+print(f"Avec interactions (n={X_train.shape[1]}) : "
+      f"R² = {metrics['r2']*100:.2f} % | RMSE = {metrics['rmse']:.2f} | MAE = {metrics['mae']:.2f}")
+print(f"Gain : +{(metrics['r2'] - abl['r2'])*100:.2f} points de R², "
+      f"-{abl['rmse'] - metrics['rmse']:.1f} sur la RMSE, "
+      f"-{abl['mae'] - metrics['mae']:.1f} sur la MAE")"""))
+
 cells.append(nbf.v4.new_code_cell("""fig, axes = plt.subplots(1, 2, figsize=(14, 5.5))
 axes[0].scatter(y_test, y_pred, alpha=0.2, color='#2563eb', s=10)
 lims = [0, 7300]
@@ -388,7 +441,9 @@ imp"""))
 
 cells.append(nbf.v4.new_markdown_cell("""## 8. Benchmark avec Scikit-Learn
 
-Comparaison avec `sklearn.linear_model.LinearRegression` sur les mêmes données standardisées.""" ))
+Comparaison avec `sklearn.linear_model.LinearRegression` sur **exactement les mêmes** `X_train` / `X_test` (donc le même prétraitement sans fuite).
+
+Scikit-Learn résout les équations normales (solution exacte des moindres carrés), alors que nous arrêtons la descente de gradient après 1 500 itérations : les valeurs sont donc **très proches mais non strictement identiques**. L'écart relatif reste inférieur à 1 % sur chaque métrique, ce qui valide l'implémentation.""" ))
 
 cells.append(nbf.v4.new_code_cell("""from sklearn.linear_model import LinearRegression as SklearnLinearRegression
 from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
@@ -408,26 +463,42 @@ pd.DataFrame({
 
 cells.append(nbf.v4.new_markdown_cell("""## 9. Validation croisée 5-fold et régularisation Ridge
 
-Pour vérifier la stabilité des performances, nous implémentons nous-mêmes une validation croisée à 5 plis. Nous comparons également plusieurs valeurs du paramètre de régularisation L2 $\\lambda$."""))
+Pour vérifier que la performance n'est pas un artefact d'un seul découpage, nous implémentons nous-mêmes une validation croisée à 5 plis.
 
-cells.append(nbf.v4.new_code_cell("""def kfold_cv_scratch(X, y, k=5, lr=0.05, n_iterations=1500, reg=0.0):
+> **Chaque pli réajuste son propre encodeur et son propre scaler sur son ensemble d'entraînement** : aucune ligne de validation ne participe au calcul des moyennes, des écarts-types ni des modalités retenues. Nous comparons ensuite plusieurs valeurs du paramètre de régularisation L2 $\\lambda$."""))
+
+cells.append(nbf.v4.new_code_cell("""def kfold_cv_scratch(frame, k=5, lr=0.05, n_iterations=1500, reg=0.0):
+    \"\"\"Validation croisée : chaque pli ajuste SON propre préprocesseur sur son
+    propre ensemble d'entraînement (aucune fuite de données).\"\"\"
+    eng = engineer_features(frame)
+    y = eng['TrafficVolume'].to_numpy(float)
     np.random.seed(42)
-    indices = np.random.permutation(len(X))
+    indices = np.random.permutation(len(y))
     folds = np.array_split(indices, k)
     rows = []
     for i in range(k):
         val_idx = folds[i]
         train_idx = np.concatenate([folds[j] for j in range(k) if j != i])
-        fold_model = LinearRegressionFromScratch(lr, n_iterations, reg).fit(X[train_idx], y[train_idx])
-        fold_metrics = regression_metrics_scratch(y[val_idx], fold_model.predict(X[val_idx]),
-                                                  n_features=X.shape[1])
+        # encodeur + scaler réajustés sur le train de CE pli
+        encoder_i = OneHotEncoderFromScratch().fit(eng.iloc[train_idx])
+        raw_i = np.column_stack([eng[NUMERIC + INTERACTIONS].to_numpy(float),
+                                 encoder_i.transform(eng)])
+        scaler_i = StandardScalerFromScratch().fit(raw_i[train_idx])
+        X_i = scaler_i.transform(raw_i)
+        fold_model = LinearRegressionFromScratch(lr, n_iterations, reg).fit(
+            X_i[train_idx], y[train_idx])
+        fold_metrics = regression_metrics_scratch(y[val_idx],
+                                                  fold_model.predict(X_i[val_idx]),
+                                                  n_features=X_i.shape[1])
         rows.append({'Pli': i + 1, 'R²': fold_metrics['r2'] * 100,
                      'RMSE': fold_metrics['rmse'], 'MAE': fold_metrics['mae']})
     return pd.DataFrame(rows)
 
-cv_df = kfold_cv_scratch(X, y, k=5)
-print(f"R² moyen : {cv_df['R²'].mean():.2f} % ± {cv_df['R²'].std():.2f} %")
+cv_df = kfold_cv_scratch(df, k=5)
+# écart-type de POPULATION (ddof=0) : même convention que np.std et sklearn
+print(f"R² moyen : {cv_df['R²'].mean():.2f} % ± {np.std(cv_df['R²']):.2f} %")
 print(f"RMSE moyenne : {cv_df['RMSE'].mean():.1f} véhicules/heure")
+print(f"MAE moyenne : {cv_df['MAE'].mean():.1f} véhicules/heure")
 cv_df"""))
 
 cells.append(nbf.v4.new_code_cell("""ridge_rows = []
@@ -441,14 +512,22 @@ pd.DataFrame(ridge_rows)"""))
 
 cells.append(nbf.v4.new_markdown_cell("""## 10. Simulateur de prédiction (cas d'usage)"""))
 
-cells.append(nbf.v4.new_code_cell("""def predict_traffic(hour, day, month, weather, temp_c, rain, snow, clouds, holiday=0):
+cells.append(nbf.v4.new_markdown_cell("""## 10. Simulateur de prédiction et contrôles de cohérence (cas d'usage)
+
+Le simulateur réutilise l'encodeur et le scaler **déjà ajustés sur le jeu d'entraînement**. Les sorties brutes sont bornées à l'intervalle physique $[0; 7 280]$ véhicules/heure (bornes observées sur la variable cible) : un modèle linéaire est par construction non borné, alors que le trafic l'est.
+
+Nous vérifions ensuite que les scénarios météorologiques restent physiquement cohérents."""))
+
+cells.append(nbf.v4.new_code_cell("""def predict_traffic(hour, day, month, weather, temp_c, rain, snow, clouds,
+                    holiday=0, raw=False):
     row = pd.DataFrame([{
         'Date': '2018-09-30', 'Hour': hour, 'DayOfWeek': day, 'Month': month,
         'IsHoliday': holiday, 'Temp_C': temp_c, 'Rain_mm': rain, 'Snow_mm': snow,
         'Clouds_pct': clouds, 'Weather': weather, 'TrafficVolume': 0.0,
     }])
-    X_new, _, _, _, _ = build_matrix(row, scaler=scaler, encoder=encoder)
-    return float(np.clip(model.predict(X_new)[0], 0, 7280))
+    X_new, _, _ = build_matrix(row, scaler=scaler, encoder=encoder)
+    value = float(model.predict(X_new)[0])
+    return value if raw else float(np.clip(value, 0, 7280))
 
 scenarios = [
     ('Mardi 8h, ciel dégagé',   (8, 1, 10, 'Clear', 22.0, 0.0, 0.0, 20.0, 0)),
@@ -456,17 +535,45 @@ scenarios = [
     ('Dimanche 3h, neige',      (3, 6, 1, 'Snow', -3.0, 0.0, 1.2, 90.0, 1)),
 ]
 for name, args in scenarios:
-    print(f"{name:28s} -> {predict_traffic(*args):7,.0f} véhicules/heure")"""))
+    print(f"{name:28s} -> {predict_traffic(*args):7,.0f} véhicules/heure")
+
+print()
+print("--- Contrôles de cohérence météorologique ---")
+clair = predict_traffic(8, 1, 10, 'Clear', 22.0, 0.0, 0.0, 20.0, 0, raw=True)
+neige = predict_traffic(8, 1, 10, 'Snow', 22.0, 0.0, 1.2, 20.0, 0, raw=True)
+print(f"Ciel dégagé >= neige (mêmes conditions) : {clair:,.0f} >= {neige:,.0f} -> {clair >= neige}")
+
+n1 = predict_traffic(8, 1, 10, 'Snow', -3.0, 0.0, 0.1, 90.0, 0, raw=True)
+n2 = predict_traffic(8, 1, 10, 'Snow', -3.0, 0.0, 5.0, 90.0, 0, raw=True)
+print(f"Neige : 0,1 mm/h et 5 mm/h donnent {n1:,.0f} et {n2:,.0f} -> {abs(n1 - n2) < 1e-6}")
+
+pluie = [predict_traffic(8, 1, 10, 'Rain', 12.0, r, 0.0, 95.0, 0, raw=True)
+         for r in (0.0, 2.5, 10.0, 20.0)]
+lignee = " / ".join(f"{v:,.0f}" for v in pluie)
+decroissante = all(a >= b for a, b in zip(pluie, pluie[1:]))
+print(f"Pluie croissante -> volume décroissant : {lignee} -> {decroissante}")
+
+chaud = predict_traffic(8, 1, 10, 'Clear', 22.0, 0.0, 0.0, 20.0, 0, raw=True)
+froid = predict_traffic(8, 1, 10, 'Clear', -3.0, 0.0, 0.0, 20.0, 0, raw=True)
+print(f"22°C >= -3°C : {chaud:,.0f} >= {froid:,.0f} -> {chaud >= froid}")
+
+pointe = predict_traffic(8, 1, 10, 'Clear', 22.0, 0.0, 0.0, 20.0, 0, raw=True)
+nuit = predict_traffic(3, 1, 10, 'Clear', 22.0, 0.0, 0.0, 20.0, 0, raw=True)
+print(f"8h >= 3h : {pointe:,.0f} >= {nuit:,.0f} -> {pointe >= nuit}")"""))
 
 cells.append(nbf.v4.new_markdown_cell("""## 11. Synthèse & Conclusion
 
 1. **Conformité :** modèle 100 % from scratch (coût, gradients, descente de gradient, encodage one-hot, standardisation, régularisation et métriques).
 2. **Données réelles :** 48 204 observations UCI, octobre 2012 – septembre 2018.
-3. **Amélioration décisive :** l'ajout de 24 interactions `HourWeekend_XX` fait passer le R² de 83,65 % à **93,5 %** (RMSE 804 → 507 véhicules/heure). Le week-end possède un profil horaire radicalement différent.
-4. **Performances finales :** R² ≈ 93,5 % sur le test, R² moyen ≈ 93,3 % ± 0,4 % en validation croisée 5-fold, résultats identiques à Scikit-Learn.
-5. **Régularisation :** la pénalité L2 n'apporte pas de gain (pas de surapprentissage) ; $\\lambda = 0$ est retenu.
-6. **Découvertes :** fortes pointes matin/soir en semaine, baisse les week-ends, jours fériés et lors des intempéries.
-7. **Intérêt :** aide à la gestion du trafic, à l'information voyageurs et à la réduction des émissions."""))
+3. **Pipeline sans fuite :** découpage des indices **avant** l'ajustement de l'encodeur et du scaler ; en validation croisée, **chaque pli réajuste son propre préprocesseur**.
+4. **88 variables explicatives** (14 numériques + 24 interactions + 50 dummies). `Month` n'est pas repris en numérique (déjà en one-hot) et `Snow_mm` est exclu : 99,87 % de zéros et un z-score de 612 à la borne du curseur rendaient son poids non fiable.
+5. **Amélioration décisive :** l'ajout des 24 interactions `HourWeekend_XX` fait passer le R² de **83,76 % à 93,49 %** (RMSE **801,38 → 507,18**, MAE **581,85 → 322,03**) sur le même jeu de test — chiffres calculés par ablation ci-dessus.
+6. **Performances finales (jeu de test de 9 640 observations) :** R² = **93,49 %**, RMSE = **507,18**, MAE = **322,03**, R² ajusté = **93,43 %**.
+7. **Validation croisée 5-fold :** R² moyen = **93,28 % ± 0,35 %**, RMSE moyenne = **514,7**, MAE moyenne = **325,3** — la performance est stable, pas un artefact d'un découpage unique.
+8. **Comparaison Scikit-Learn :** sur les mêmes données, Scikit-Learn obtient MSE 256 101,5 / RMSE 506,06 / MAE 319,17 / R² 93,52 %. L'écart relatif avec notre implémentation reste **inférieur à 1 % sur chaque métrique** (0,44 % en MSE, 0,22 % en RMSE, 0,90 % en MAE, 0,03 % en R²) : Scikit-Learn résout les équations normales exactement, nous arrêtons la descente de gradient à 1 500 itérations.
+9. **Régularisation :** la pénalité L2 n'apporte pas de gain ($\\lambda = 0$ : 93,4932 %, $\\lambda = 50$ : 93,4682 %) ; pas de surapprentissage, $\\lambda = 0$ est retenu.
+10. **Cohérence physique vérifiée :** ciel dégagé ≥ neige à température égale, pluie décroissante en intensité, chaud > froid, 8h > 3h, week-end < semaine.
+11. **Intérêt :** aide à la gestion du trafic, à l'information voyageurs et à la réduction des émissions."""))
 
 nb = nbf.v4.new_notebook()
 nb['cells'] = cells

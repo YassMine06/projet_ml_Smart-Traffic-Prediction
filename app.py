@@ -32,7 +32,9 @@ if BASE_DIR not in sys.path:
 from src.linear_regression import (
     LinearRegressionFromScratch,
     build_feature_matrix,
-    train_test_split_scratch,
+    fit_preprocessor,
+    split_indices,
+    prepare_training,
     regression_metrics_scratch,
     k_fold_cross_validation_scratch,
     feature_label,
@@ -73,31 +75,35 @@ def load_dataset():
 
 @st.cache_resource
 def get_trained_models(lr, n_iter, reg):
+    """Pipeline complet SANS FUITTE : split des indices avant l'ajustement du
+    scaler et de l'encodeur (voir src.linear_regression.prepare_training)."""
     df = load_dataset()
-    X, y, feature_names, scaler, encoder = build_feature_matrix(df, return_objects=True)
-    X_train, X_test, y_train, y_test = train_test_split_scratch(X, y, test_size=0.2, random_state=42)
+    R = prepare_training(df, test_size=0.2, random_state=42,
+                         learning_rate=lr, n_iterations=n_iter, reg=reg)
 
-    model_scratch = LinearRegressionFromScratch(learning_rate=lr, n_iterations=n_iter, reg=reg)
-    model_scratch.fit(X_train, y_train)
-    model_sklearn = SklearnLinearRegression().fit(X_train, y_train)
+    model_scratch = R["model"]
+    model_sklearn = SklearnLinearRegression().fit(R["X_train"], R["y_train"])
 
-    return (model_scratch, model_sklearn, scaler, encoder, feature_names,
-            X_train, X_test, y_train, y_test)
+    return (model_scratch, model_sklearn, R["scaler"], R["encoder"], R["feature_names"],
+            R["X_train"], R["X_test"], R["y_train"], R["y_test"])
 
 
 @st.cache_data(show_spinner="Validation croisée 5-fold en cours…")
 def get_cv_results(lr, n_iter, reg):
+    # k-fold réajuste le préprocesseur à chaque pli sur son propre train
     df = load_dataset()
-    X, y, _, _, _ = build_feature_matrix(df, return_objects=True)
-    return k_fold_cross_validation_scratch(X, y, k=5, learning_rate=lr,
+    return k_fold_cross_validation_scratch(df, k=5, learning_rate=lr,
                                            n_iterations=n_iter, reg=reg)
 
 
 @st.cache_data(show_spinner="Comparaison des régularisations en cours…")
 def get_ridge_comparison(lr, n_iter):
     df = load_dataset()
-    X, y, _, _, _ = build_feature_matrix(df, return_objects=True)
-    X_train, X_test, y_train, y_test = train_test_split_scratch(X, y, test_size=0.2, random_state=42)
+    train_idx, test_idx = split_indices(len(df), test_size=0.2, random_state=42)
+    encoder, scaler = fit_preprocessor(df, train_idx)
+    X, y, _ = build_feature_matrix(df, scaler=scaler, encoder=encoder)
+    X_train, X_test = X[train_idx], X[test_idx]
+    y_train, y_test = y[train_idx], y[test_idx]
     rows = []
     for reg in [0.0, 0.1, 1.0, 10.0, 50.0]:
         m = LinearRegressionFromScratch(learning_rate=lr, n_iterations=n_iter, reg=reg)
@@ -176,6 +182,11 @@ if menu == "1. Test du modèle (Prédiction)":
         "nébulosité, jour férié) et obtenez le volume horaire estimé de véhicules : "
         r"$\hat{y} = X_{\text{scaled}} \cdot W + b$."
     )
+    st.caption(
+        "Les 88 variables sont construites avec un encodeur one-hot et un scaler "
+        "ajustés **uniquement sur le jeu d'entraînement** (aucune fuite de données), "
+        "puis réutilisés tels quels pour toute nouvelle prédiction."
+    )
 
     st.markdown("**Charger un scénario de test rapide :**")
     c1, c2, c3 = st.columns(3)
@@ -202,7 +213,12 @@ if menu == "1. Test du modèle (Prédiction)":
     with col2:
         v_temp = st.slider("Température (°C)", -25.0, 42.0, float(preset[4]) if preset else 22.0, step=0.5)
         v_rain = st.slider("Pluie (mm/h)", 0.0, 20.0, float(preset[5]) if preset else 0.0, step=0.1)
-        v_snow = st.slider("Neige (mm/h)", 0.0, 5.0, float(preset[6]) if preset else 0.0, step=0.1)
+        v_snow = st.slider("Neige (mm/h)", 0.0, 5.0, float(preset[6]) if preset else 0.0, step=0.1,
+                           help="Snow_mm vaut 0 pour 99,87 % des observations (63 lignes non nulles "
+                                "sur 48 204) : après standardisation son z-score atteint 612 à la "
+                                "borne du curseur, ce qui rendait le poids appris non fiable. "
+                                "La variable est donc exclue du modèle ; seul son caractère "
+                                "« neige ou pas neige » est retenu, via l'indicateur IsSnowing.")
         v_clouds = st.slider("Nébulosité (%)", 0.0, 100.0, float(preset[7]) if preset else 20.0, step=1.0)
         v_holiday = st.selectbox("Jour férié ?", [0, 1],
                                  format_func=lambda x: "Non" if x == 0 else "Oui",
@@ -236,9 +252,17 @@ if menu == "1. Test du modèle (Prédiction)":
         st.markdown(fr"""
         <div class="note-box">
             <strong>Détail du calcul matriciel :</strong><br>
+            • Prétraitement : encodeur et scaler <strong>ajustés sur le jeu d'entraînement seul</strong>, puis appliqués à cette ligne<br>
             • Combinaison linéaire : $\hat{{y}} = X_{{scaled}} \cdot W + b = {z_score:,.1f}$ véhicules/heure<br>
-            • Valeur bornée à $[0, 7280]$ : <strong>{volume:,.0f}</strong> véhicules/heure<br>
+            • Valeur bornée à $[0, 7280]$ (bornes physiques observées sur la cible) : <strong>{volume:,.0f}</strong> véhicules/heure<br>
             • Biais appris (b) : {model.b:,.1f}
+        </div>
+        <div class="note-box">
+            <strong>Pourquoi borner&nbsp;?</strong> un modèle linéaire est non borné par construction :
+            en dehors des domaines rencontrés à l'entraînement il peut produire une sortie négative ou
+            supérieure à 7&nbsp;280, alors que le volume de trafic est physiquement compris entre
+            0 et 7&nbsp;280 véhicules/heure. Le bornage est donc une contrainte physique, et non une
+            correction du modèle.
         </div>
         """, unsafe_allow_html=True)
 
@@ -454,7 +478,7 @@ elif menu == "6. Validation croisée & Régularisation":
 
 # ---------------------------------------------------------------- 7. MANIM
 elif menu == "7. Illustrations mathématiques Manim":
-    st.subheader("6. Animation mathématique réalisée avec Manim")
+    st.subheader("7. Illustration mathématique réalisée avec Manim")
     st.write("Vidéo illustrant la droite de régression, le coût MSE et la descente de gradient.")
 
     vid_path = os.path.join(BASE_DIR, "manim", "VideoMathematiqueComplete.mp4")

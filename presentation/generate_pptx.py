@@ -92,11 +92,12 @@ def main():
     s = prs.slides.add_slide(title_layout)
     add_title(s, "3. Ingénierie des variables")
     add_bullets(s, [
-        "One-hot de l'heure (23), du jour (6) et de la météo (10)",
+        "One-hot : heure (23), jour (6), mois (11), meteo (10)",
         "MorningRush, EveningRush, week-end, lundi, vendredi, dimanche",
-        "IsRaining, IsSnowing, TempHot, TempCold, nébulosité",
+        "IsRaining, IsSnowing, TempHot, TempCold, nebulosite",
         "StandardScaler maison : z = (x - mu) / sigma",
-        "90 variables (dont 24 interactions heure x week-end)",
+        "Split des indices AVANT l'ajustement du scaler et de l'encodeur (anti-fuite)",
+        "88 variables (dont 24 interactions heure x week-end)",
     ])
 
     s = prs.slides.add_slide(title_layout)
@@ -114,11 +115,12 @@ def main():
     add_title(s, "5. Entrainement et convergence")
     add_bullets(s, [
         "alpha = 0,05 — 1 500 iterations — descente de gradient batch",
-        "Cout : 7 274 598 -> 132 880",
+        "Cout : 7 274 596 -> 132 954",
         "Convergence rapide puis stabilisation",
         "Variables dominantes : pointe du soir, week-end, meteo",
+        "Ablation reelle (meme jeu de test) : sans interactions R2 = 83,76 %, RMSE = 801,38",
         "Illustration video realisee avec Manim",
-        "Validation croisee 5-fold : R2 moyen 93,29 % +/- 0,39 %",
+        "Validation croisee 5-fold : R2 moyen 93,28 % +/- 0,35 %",
     ])
 
     s = prs.slides.add_slide(prs.slide_layouts[6])
@@ -127,11 +129,18 @@ def main():
     p.text = "6. Resultats (9 640 observations de test)"
     p.runs[0].font.size, p.runs[0].font.bold, p.runs[0].font.color.rgb = Pt(28), True, NAVY
     add_table(s,
-              [["MSE", "257 239,1", "257 239,1"],
-               ["RMSE", "507,19", "507,19"],
-               ["MAE", "322,09", "322,09"],
-               ["R²", "93,49 %", "93,49 %"]],
-              ["Metique", "From Scratch", "Scikit-Learn"])
+              [["MSE", "257 236,2", "256 101,5"],
+               ["RMSE", "507,18", "506,06"],
+               ["MAE", "322,03", "319,17"],
+               ["R²", "93,49 %", "93,52 %"]],
+              ["Metrique", "From Scratch", "Scikit-Learn"])
+
+    tb2 = s.shapes.add_textbox(Inches(1.2), Inches(5.7), Inches(10.5), Inches(1.2))
+    p2 = tb2.text_frame.paragraphs[0]
+    p2.text = ("Ecart relatif <= 0,9 % sur chaque metrique (0,44 % MSE, 0,22 % RMSE, "
+               "0,90 % MAE, 0,03 % R2). Scikit-Learn resout les equations normales ; "
+               "nous arretons la descente de gradient a 1 500 iterations.")
+    p2.runs[0].font.size, p2.runs[0].font.color.rgb = Pt(14), SLATE
 
     s = prs.slides.add_slide(title_layout)
     add_title(s, "7. Application et interet")
@@ -149,7 +158,7 @@ def main():
         "Regression lineaire multiple 100 % from scratch",
         "Jeu de donnees reel UCI (48 204 observations)",
         "Notebook execute + video Manim + application interactive",
-        "R2 = 93,49 % — resultats identiques a Scikit-Learn",
+        "R2 = 93,49 % — ecart <= 0,9 % avec Scikit-Learn, sans aucune fuite de donnees",
         "Merci pour votre attention — questions ?",
     ])
 

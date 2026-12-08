@@ -26,7 +26,7 @@ Capteurs de l'**Interstate 94** à Minneapolis (Minnesota, USA), relevés **chaq
 | **IsHoliday** | Binaire | 1 si le jour est un jour férié_US, 0 sinon | {0, 1} |
 | **Temp_C** | Flottant | Température convertie de Kelvin en °C | ~ -30 → 36 |
 | **Rain_mm** | Flottant | Précipitations sur 1 h (mm), écrêtées à 20 | 0 - 20 |
-| **Snow_mm** | Flottant | Neige sur 1 h (mm), écrêtée à 5 | 0 - 5 |
+| **Snow_mm** | Flottant | Neige sur 1 h (mm), écrêtée à 5 | 0 - 5 (max observé 0,51 ; 99,87 % de zéros) |
 | **Clouds_pct** | Flottant | Nébulosité | 0 - 100 % |
 | **Weather** | Catégoriel | Catégorie météo UCI (`weather_main`) | Clear, Clouds, Drizzle, Fog, Haze, Mist, Rain, Smoke, Snow, Squall, Thunderstorm |
 | **TrafficVolume (cible)** | Entier | Nombre de véhicules par heure | 0 - 7 280 (moyenne 3 260) |
@@ -54,7 +54,21 @@ Capteurs de l'**Interstate 94** à Minneapolis (Minnesota, USA), relevés **chaq
 * `TempHot` = max(0, T − 30), `TempCold` = max(0, −T),
 * **24 interactions `HourWeekend_XX`** (heure × week-end) : le profil horaire diffère fortement selon le type de jour,
 * encodage one-hot de `Hour`, `DayOfWeek`, `Weather` et `Month` (première modalité = référence),
-* standardisation de l'ensemble des variables → **90 variables explicatives**.
+* standardisation de l'ensemble des variables retenues → **88 variables explicatives**
+  (14 numériques + 24 interactions + 50 dummies).
+
+**Deux colonnes du fichier sont volontairement écartées de la matrice du modèle :**
+
+* `Month` **en numérique** : il est déjà encodé en one-hot ; le conserver ajouterait une colonne
+  exactement collinéaire avec les 11 dummies de mois.
+* `Snow_mm` : 99,87 % de zéros (63 observations non nulles sur 48 204) et un écart-type de 0,0082.
+  Après standardisation, 1,2 mm/h vaut **147 écarts-types** et 5 mm/h **612** ; le poids appris
+  (+17,7 par écart-type) n'était estimé que sur 63 lignes et dépassait 10 800 véhicules/heure de
+  contribution. L'information « il neige » est portée par `IsSnowing` (binaire) et `Weather_Snow`
+  (2 876 observations).
+
+Le découpage train/test est effectué **avant** l'ajustement de l'encodeur et du scaler ; en
+validation croisée, chaque pli réajuste son propre préprocesseur sur son propre train.
 
 ---
 

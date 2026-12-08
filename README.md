@@ -107,26 +107,37 @@ Le diaporama `presentation/slides.html` s'ouvre dans le navigateur (**N** = note
 
 ## Résultats sur l'ensemble de test (9 640 observations, jamais vues à l'entraînement)
 
+Le découpage est effectué **avant** l'ajustement du scaler et de l'encodeur : le jeu de test ne participe à aucun moment au prétraitement (voir `src/linear_regression.py::prepare_training`).
+
 | Métrique | Notre modèle From Scratch | Scikit-Learn |
 |---|:---:|:---:|
-| **MSE** | 257 239,1 | 257 239,1 |
-| **RMSE** | 507,19 véhicules/h | 507,19 |
-| **MAE** | 322,09 véhicules/h | 322,09 |
-| **R²** | **93,49 %** | 93,49 % |
+| **MSE** | 257 236,2 | 256 101,5 |
+| **RMSE** | 507,18 véhicules/h | 506,06 |
+| **MAE** | 322,03 véhicules/h | 319,17 |
+| **R²** | **93,49 %** | 93,52 % |
 | **R² ajusté** | 93,43 % | — |
-| **Coût initial → final** | 7 274 598 → 132 880 | Convergence régulière |
+| **Coût initial → final** | 7 274 596 → 132 954 | Convergence régulière |
 
-> Résultats strictement identiques à Scikit-Learn, ce qui valide l'implémentation.
+> **Écart relatif ≤ 0,9 % sur chaque métrique** (0,44 % en MSE, 0,22 % en RMSE, 0,90 % en MAE, 0,03 % en R²). Scikit-Learn résout les équations normales (solution exacte des moindres carrés) ; nous arrêtons la descente de gradient après 1 500 itérations. Les valeurs sont donc très proches mais **non strictement identiques**.
 
 ### 🚀 Améliorations apportées
 
-1. **Interactions heure × week-end :** 24 variables `HourWeekend_XX` captent des profils horaires très différents les jours ouvrés et le week-end. Le R² passe de **83,65 % à 93,49 %** et la RMSE de **804 à 507 véhicules/heure**.
-2. **Mois en one-hot :** la saisonnalité n'est plus contrainte d'être linéaire.
-3. **Régularisation Ridge from scratch :** $\lambda \in \{0, 0{,}1, 1, 10, 50\}$ testé ; aucun gain (pas de surapprentissage), $\lambda = 0$ retenu.
-4. **Validation croisée 5-fold from scratch :** **R² moyen 93,29 % ± 0,39 %**, RMSE moyenne 514,6 véhicules/heure — la performance est stable, pas un artefact d'un découpage unique.
-5. **90 variables explicatives** (au lieu de 55), application Streamlit enrichie d'une section dédiée à la validation croisée et à la comparaison des $\lambda$.
+1. **Interactions heure × week-end :** 24 variables `HourWeekend_XX` captent des profils horaires très différents les jours ouvrés et le week-end. Ablation réelle sur le même jeu de test : le R² passe de **83,76 % à 93,49 %**, la RMSE de **801,38 à 507,18** et la MAE de **581,85 à 322,03**.
+2. **Mois en one-hot, jamais en numérique :** la saisonnalité n'est plus contrainte d'être linéaire et l'on évite une colonne exactement collinéaire avec les dummies de mois.
+3. **Régularisation Ridge from scratch :** $\lambda \in \{0, 0{,}1, 1, 10, 50\}$ testé ; aucun gain ($\lambda = 0$ : 93,4932 %, $\lambda = 50$ : 93,4682 %), pas de surapprentissage, $\lambda = 0$ retenu.
+4. **Validation croisée 5-fold from scratch :** **R² moyen 93,28 % ± 0,35 %**, RMSE moyenne 514,7 et MAE moyen 325,3 véhicules/heure. Chaque pli réajuste **son propre** encodeur et scaler sur son ensemble d'entraînement — la performance est stable, pas un artefact d'un découpage unique.
+5. **88 variables explicatives** (14 numériques + 24 interactions + 50 dummies, au lieu de 55), application Streamlit enrichie d'une section dédiée à la validation croisée et à la comparaison des $\lambda$.
 
-> Sur un volume moyen de 3 260 véhicules/heure, l'erreur moyenne tombe à 322 véhicules/h contre 584 avant amélioration.
+> Sur un volume moyen de 3 260 véhicules/heure, l'erreur moyenne est de **322 véhicules/h** avec les interactions, contre **582** sans elles.
+
+### 🧊 Variables volontairement exclues
+
+| Variable | Raison |
+|---|---|
+| `Month` en numérique | Déjà encodé en one-hot : le conserver ajouterait une colonne parfaitement collinéaire avec les 11 dummies de mois. |
+| `Snow_mm` | 99,87 % de zéros (63 observations non nulles sur 48 204) et écart-type = 0,0082. Après standardisation, 1,2 mm/h vaut **147 écarts-types** et 5 mm/h (borne du curseur) **612** : la contribution linéaire atteignait +10 800 véhicules/heure et le poids appris (+17,7) n'était estimé que sur 63 lignes. L'information de neige est portée par `IsSnowing` (binaire) et `Weather_Snow` (2 876 observations). |
+
+`Rain_mm` est en revanche conservée : 3 467 observations non nulles (7,2 %), coefficient estimable, effet **monotone décroissant** et physiquement cohérent.
 
 ---
 

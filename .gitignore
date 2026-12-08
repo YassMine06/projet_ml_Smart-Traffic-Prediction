@@ -15,3 +15,6 @@ env/
 # OS
 .DS_Store
 Thumbs.db
+
+# Rendu Manim (fichiers intermediaires ; la video finale reste versionnee)
+manim/media/

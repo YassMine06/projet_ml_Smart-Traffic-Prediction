@@ -128,29 +128,63 @@ class VideoMathematiqueComplete(Scene):
         self.wait(1)
         self.play(FadeOut(VGroup(ca, parab, walker, cost)))
 
-        # ----------------------------- Dérivation par la chaîne
-        e1 = MathTex(r"\frac{\partial J}{\partial a}=\frac{a-y}{a(1-a)}", font_size=30)
-        e2 = MathTex(r"\frac{\partial a}{\partial z}=a(1-a)", font_size=30)
-        e3 = MathTex(r"\frac{\partial z}{\partial w_j}=x_j", font_size=30)
-        steps = VGroup(e1, e2, e3).arrange(DOWN, aligned_edge=LEFT, buff=0.45)
+        # ----------------------------- Dérivation des gradients (régression linéaire)
+        # J = 1/(2m) * ||XW + b - y||^2
+        # dJ/dW = 1/m * X^T (XW + b - y)
+        # dJ/db = 1/m * sum(XW + b - y)
+        e1 = MathTex(r"J = \frac{1}{2m} \sum (\hat y_i - y_i)^2", font_size=30, color="#7dd3fc")
+        e2 = MathTex(r"\hat y_i = \mathbf{x}_i^T \mathbf{W} + b", font_size=30, color="#7dd3fc")
+        e3 = MathTex(r"\frac{\partial J}{\partial W_j} = \frac{1}{m} \sum (\hat y_i - y_i) x_{ij}", font_size=30, color="#7dd3fc")
+        e4 = MathTex(r"\frac{\partial J}{\partial b} = \frac{1}{m} \sum (\hat y_i - y_i)", font_size=30, color="#7dd3fc")
+        steps = VGroup(e1, e2, e3, e4).arrange(DOWN, aligned_edge=LEFT, buff=0.45)
         steps.move_to(UP * 0.6)
         self.play(Write(e1))
         self.play(Write(e2))
         self.play(Write(e3))
+        self.play(Write(e4))
         self.wait(0.8)
 
-        final_der = MathTex(r"\frac{\partial J}{\partial w_j}=(a-y)\,x_j",
-                            font_size=38, color="#7dd3fc").next_to(steps, DOWN, buff=0.6)
+        final_der = MathTex(r"\nabla_W J = \frac{1}{m} X^T (\hat y - y), \quad \nabla_b J = \frac{1}{m} \sum (\hat y - y)",
+                            font_size=34, color="#7dd3fc").next_to(steps, DOWN, buff=0.6)
         self.play(Write(final_der))
         box = SurroundingRectangle(final_der, color=GREEN, buff=0.2)
         self.play(Create(box))
         self.wait(1.2)
         self.play(FadeOut(VGroup(steps, final_der, box)))
 
+        # --------------------------------------------- Descente de gradient vectorisée
+        gd_title = Text("Descente de gradient vectorisée", font_size=30, color="#7dd3fc").to_edge(UP)
+        self.play(Write(gd_title))
+        
+        w_eq = MathTex(r"W := W - \alpha \nabla_W J", font_size=38, color="#7dd3fc")
+        b_eq = MathTex(r"b := b - \alpha \nabla_b J", font_size=38, color="#7dd3fc")
+        vec_eq = VGroup(w_eq, b_eq).arrange(DOWN, buff=0.5)
+        self.play(Write(w_eq))
+        self.play(Write(b_eq))
+        self.wait(1)
+        
+        # Animation du vecteur de poids qui converge (2D -> 3D pour Manim)
+        vec_anim = VGroup()
+        w_start = np.array([2.0, -1.5, 0.0])
+        w_target = np.array([0.3, -0.2, 0.0])
+        w_curr = w_start.copy()
+        arrow = Arrow(ORIGIN, w_curr, color=BLUE, buff=0, stroke_width=6).shift(DOWN * 0.5)
+        label = MathTex(r"W", font_size=28, color=BLUE).next_to(arrow.get_end(), RIGHT)
+        vec_anim.add(arrow, label)
+        self.play(FadeIn(vec_anim))
+        
+        for step in np.linspace(0, 1, 8):
+            w_new = w_start + step * (w_target - w_start)
+            new_arrow = Arrow(ORIGIN, w_new, color=BLUE, buff=0, stroke_width=6).shift(DOWN * 0.5)
+            new_label = MathTex(r"W", font_size=28, color=BLUE).next_to(new_arrow.get_end(), RIGHT)
+            self.play(Transform(arrow, new_arrow), Transform(label, new_label), run_time=0.3)
+        
+        self.play(FadeOut(VGroup(gd_title, vec_anim, w_eq, b_eq)))
+
         # --------------------------------------------- Résultats
-        r1 = Text("R² : 0,8365  →  0,9349", font_size=34, color=GREEN_D)
-        r2 = Text("RMSE : 804  →  507 véhicules/heure", font_size=27, color=BLUE_D)
-        r3 = Text("Résultats identiques à Scikit-Learn", font_size=22, color=GRAY_B)
+        r1 = Text("R² : 0,8376  →  0,9349", font_size=34, color=GREEN_D)
+        r2 = Text("RMSE : 801  →  507 véhicules/heure", font_size=27, color=BLUE_D)
+        r3 = Text("Écart < 1 % avec Scikit-Learn", font_size=22, color=GRAY_B)
         end = VGroup(r1, r2, r3).arrange(DOWN, buff=0.55)
         self.play(FadeIn(end))
         self.wait(2.5)

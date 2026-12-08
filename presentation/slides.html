@@ -167,6 +167,10 @@ video{width:100%;max-height:215px;display:block;background:#101b28;border:1px so
 .dense .step .h{font-size:20px}
 .dense svg{height:120px}
 
+/* Notes orateur */
+.speaker-notes{display:none}
+
+/* Responsive */
 @media(max-width:1000px){
   .sheet{grid-template-columns:1fr;gap:14px}
   .rail{border-right:none;border-bottom:1px solid var(--rule);padding:0 0 12px;display:flex;
@@ -187,6 +191,24 @@ video{width:100%;max-height:215px;display:block;background:#101b28;border:1px so
   .stage{padding:0}
   .slide{display:block!important;height:auto;overflow:visible;page-break-after:always}
 }
+
+/* Animations d'entrée */
+.slide.active .content > * {
+  animation: fadeInUp 0.4s ease-out forwards;
+}
+.slide.active .content > *:nth-child(1) { animation-delay: 0.05s; }
+.slide.active .content > *:nth-child(2) { animation-delay: 0.1s; }
+.slide.active .content > *:nth-child(3) { animation-delay: 0.15s; }
+.slide.active .content > *:nth-child(4) { animation-delay: 0.2s; }
+.slide.active .content > *:nth-child(5) { animation-delay: 0.25s; }
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Focus visible pour accessibilité */
+.btn:focus, .slide:focus { outline: 2px solid var(--blue); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -216,7 +238,7 @@ video{width:100%;max-height:215px;display:block;background:#101b28;border:1px so
       <div class="c3 cols">
         <div class="stat"><div class="v">48 204</div><div class="k">observations réelles · UCI</div></div>
         <div class="stat green"><div class="v">93,49 %</div><div class="k">R² sur les données de test</div></div>
-        <div class="stat ochre"><div class="v">90</div><div class="k">variables explicatives</div></div>
+        <div class="stat ochre"><div class="v">88</div><div class="k">variables explicatives</div></div>
       </div>
       <div class="roster">
         <div class="person"><div class="r">Responsable</div><div class="n">MAJOCH Yassmine</div><div class="f">GLSID</div></div>
@@ -268,7 +290,7 @@ video{width:100%;max-height:215px;display:block;background:#101b28;border:1px so
           <table><thead><tr><th>Variable</th><th>Usage</th></tr></thead><tbody>
             <tr><td>Hour, DayOfWeek, Month</td><td>calendrier</td></tr>
             <tr><td>Weather — 11 catégories</td><td>météo</td></tr>
-            <tr><td>Temp_C, Rain_mm, Snow_mm</td><td>climat</td></tr>
+            <tr><td>Temp_C, Rain_mm, Snow_mm</td><td>climat — `Snow_mm` exclu du modèle (99,87 % de zéros)</td></tr>
             <tr><td>Clouds_pct, IsHoliday</td><td>contexte</td></tr>
             <tr><td class="key">TrafficVolume</td><td>cible</td></tr>
           </tbody></table>
@@ -336,15 +358,15 @@ video{width:100%;max-height:215px;display:block;background:#101b28;border:1px so
         <div class="step"><div class="no">01</div><div class="h">Base</div><p>Heure, jour, mois, météo, température, pluie, neige, nuages, férié.</p></div>
         <div class="step"><div class="no">02</div><div class="h">Dérivées</div><p>Pointes, week-end, lundi, vendredi, conditions extrêmes.</p></div>
         <div class="step hi"><div class="no">03</div><div class="h">Interactions</div><p><strong>HourWeekend_XX</strong> : profils horaires distincts le week-end.</p></div>
-        <div class="step"><div class="no">04</div><div class="h">Encodage</div><p>One-hot des catégories puis standardisation manuelle.</p></div>
+        <div class="step"><div class="no">04</div><div class="h">Encodage</div><p>Découpage des indices <strong>avant</strong> tout ajustement, puis one-hot et standardisation <strong>fit sur le train uniquement</strong>.</p></div>
       </div>
       <div class="rule"></div>
       <div class="c3 cols">
-        <div class="stat"><div class="v">90</div><div class="k">variables au total</div></div>
+        <div class="stat"><div class="v">88</div><div class="k">variables au total</div></div>
         <div class="stat"><div class="v">24</div><div class="k">interactions heure × week-end</div></div>
-        <div class="stat green"><div class="v">+10 pts</div><div class="k">gain de R²</div></div>
+        <div class="stat green"><div class="v">+9,7 pts</div><div class="k">gain de R²</div></div>
       </div>
-      <p class="small" style="margin-top:16px">Une heure linéaire ne peut représenter deux pics. Les interactions permettent d'apprendre deux courbes différentes selon le type de jour.</p>
+      <p class="small" style="margin-top:16px">Une heure linéaire ne peut représenter deux pics. Les interactions permettent d'apprendre deux courbes différentes selon le type de jour. Ablation réelle sur le même jeu de test : R² 83,76 % → 93,49 %, RMSE 801,38 → 507,18.</p>
     </div>
   </div>
 </section>
@@ -393,7 +415,7 @@ video{width:100%;max-height:215px;display:block;background:#101b28;border:1px so
             <tr><td>Itérations</td><td class="key">1 500</td></tr>
             <tr><td>Jeu d'apprentissage</td><td class="key">38 564 obs.</td></tr>
             <tr><td>Jeu de test</td><td class="key">9 640 obs.</td></tr>
-            <tr><td>Coût initial → final</td><td class="key">7 274 598 → 132 880</td></tr>
+            <tr><td>Coût initial → final</td><td class="key">7 274 596 → 132 954</td></tr>
           </tbody></table>
         </div>
         <div>
@@ -403,14 +425,14 @@ video{width:100%;max-height:215px;display:block;background:#101b28;border:1px so
             <line class="axis" x1="0" y1="10" x2="0" y2="140"></line>
             <path class="curve" d="M2,12 C28,84 60,120 110,134 C180,143 280,142 418,141"></path>
             <text x="8" y="24" fill="#718394" font-size="10">J initial</text>
-            <text x="265" y="134" fill="#1d6b48" font-size="10">J final ≈ 132 880</text>
+            <text x="265" y="134" fill="#1d6b48" font-size="10">J final ≈ 132 954</text>
             <text x="350" y="138" fill="#718394" font-size="10">itérations</text>
           </svg>
           <p class="small">La fonction de coût diminue puis se stabilise.</p>
         </div>
       </div>
       <div class="rule"></div>
-      <p><strong>Validation croisée à cinq plis :</strong> R² moyen <span class="accent">93,29 % ± 0,39 %</span>. La régularisation Ridge n'apporte pas de gain : le modèle n'est pas en surapprentissage.</p>
+      <p><strong>Validation croisée à cinq plis :</strong> R² moyen <span class="accent">93,28 % ± 0,35 %</span> — chaque pli réajuste <strong>son propre</strong> encodeur et scaler sur son propre jeu d'entraînement. <strong>Sans fuite de données :</strong> le découpage précède systématiquement l'ajustement du préprocesseur. La régularisation Ridge n'apporte pas de gain : le modèle n'est pas en surapprentissage.</p>
     </div>
   </div>
 </section>
@@ -423,29 +445,29 @@ video{width:100%;max-height:215px;display:block;background:#101b28;border:1px so
       <h2>Performance sur 9 640 observations de test</h2>
       <div class="c4 cols" style="margin-top:20px">
         <div class="stat green"><div class="v">93,49 %</div><div class="k">R²</div></div>
-        <div class="stat"><div class="v">507,19</div><div class="k">RMSE · véh/h</div></div>
-        <div class="stat"><div class="v">322,09</div><div class="k">MAE · véh/h</div></div>
-        <div class="stat ochre"><div class="v">93,29 %</div><div class="k">R² en 5-fold</div></div>
+        <div class="stat"><div class="v">507,18</div><div class="k">RMSE · véh/h</div></div>
+        <div class="stat"><div class="v">322,03</div><div class="k">MAE · véh/h</div></div>
+        <div class="stat ochre"><div class="v">93,28 %</div><div class="k">R² en 5-fold</div></div>
       </div>
       <div class="rule"></div>
       <div class="cols c2">
         <div>
           <h3 style="margin-bottom:6px">Comparaison avec Scikit-Learn</h3>
           <table><thead><tr><th>Métrique</th><th>Notre modèle</th><th>Scikit-Learn</th></tr></thead><tbody>
-            <tr><td>MSE</td><td>257 239,1</td><td>257 239,1</td></tr>
-            <tr><td>RMSE</td><td>507,19</td><td>507,19</td></tr>
-            <tr><td>MAE</td><td>322,09</td><td>322,09</td></tr>
-            <tr><td><b>R²</b></td><td class="key">93,49 %</td><td>93,49 %</td></tr>
+            <tr><td>MSE</td><td>257 236,2</td><td>256 101,5</td></tr>
+            <tr><td>RMSE</td><td>507,18</td><td>506,06</td></tr>
+            <tr><td>MAE</td><td>322,03</td><td>319,17</td></tr>
+            <tr><td><b>R²</b></td><td class="key">93,49 %</td><td>93,52 %</td></tr>
           </tbody></table>
-          <p class="small" style="margin-top:9px">Valeurs strictement identiques : implémentation validée.</p>
+          <p class="small" style="margin-top:9px">Écart relatif ≤ 0,9 % sur chaque métrique (0,44 % MSE, 0,22 % RMSE, 0,90 % MAE, 0,03 % R²). Scikit-Learn résout les équations normales ; nous arrêtons la descente de gradient à 1 500 itérations.</p>
         </div>
         <div>
           <h3 style="margin-bottom:9px">Apport des interactions</h3>
           <div class="cols c2" style="gap:18px">
-            <div class="stat ochre"><div class="v">83,65 %</div><div class="k">sans interactions</div></div>
+            <div class="stat ochre"><div class="v">83,76 %</div><div class="k">sans interactions</div></div>
             <div class="stat green"><div class="v">93,49 %</div><div class="k">avec interactions</div></div>
           </div>
-          <p class="small" style="margin-top:16px">L'erreur moyenne passe de 584 à 322 véhicules/heure.</p>
+          <p class="small" style="margin-top:16px">Ablation réelle sur le même jeu de test : RMSE 801,38 → 507,18 et MAE 581,85 → 322,03 véhicules/heure.</p>
         </div>
       </div>
     </div>
@@ -463,12 +485,12 @@ video{width:100%;max-height:215px;display:block;background:#101b28;border:1px so
           <h3 style="margin-bottom:9px">Simulateur Streamlit</h3>
           <div class="mock">
             <div class="ln a"></div><div class="ln c"></div><div class="ln b"></div>
-            <div class="out">Volume estimé : 4 974 véhicules/heure — circulation dense</div>
+            <div class="out">Volume estimé : 4 960 véhicules/heure — circulation dense</div>
           </div>
           <ul class="list">
             <li>Saisie de l'heure, du jour, de la météo et du climat</li>
             <li>Volume prédit et contribution de chaque variable</li>
-            <li>EDA, convergence, ROC et validation croisée</li>
+            <li>EDA, convergence, résidus et validation croisée</li>
           </ul>
         </div>
         <div>
